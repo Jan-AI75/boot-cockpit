@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}img{max-width:100%}</style>
 <title>Boot-Cockpit</title>
+<meta name="claude:search" content="Cockpit-App fürs Motorboot auf dem Bodensee, gedacht fürs iPad quer am Steuerstand. Zeigt Geschwindigkeit über Grund, Wind und Wetter, Wassertemperatur, Wasserstand und Tankreichweite als ruhiges dunkles Instrumentenbrett mit Nachtsicht in Rot. Dazu Mann-über-Bord- und Notfallablauf, Ankerwache, Zielführung mit Hafen-Check, Logbuch und Checklisten. Ähnlich einem Bordinstrument oder Kartenplotter-Dashboard.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -423,10 +424,216 @@ body.night .minimap .leaflet-tile-pane{filter:grayscale(1) brightness(.55) sepia
 .view > .between:first-child > .row:last-child{align-items:flex-start}
 .xbtn.sosx{width:auto;display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--sos);color:var(--on-sos);border:2px solid var(--sos-border);font-weight:700;font-size:15px}
 .sosbar{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--inset));color:var(--fg);font-weight:600}
+
+/* ==========================================================================
+   Design-System (Dezember 2026): ruhiges Instrumentenbrett
+   Flächen tragen Tiefe über eine feine Innenkante und weichen Schatten statt Rahmen.
+   Beschriftungen leise und in normaler Schreibweise, Werte groß. Bewegung nur als
+   Antwort auf eine Handlung: kurz, ease-out, bei reduzierter Bewegung aus.
+   Gilt für alle Farbschemata und die Nachtsicht; Farben kommen weiter aus den Tokens oben.
+   ========================================================================== */
+:root{
+  --r-card:20px; --r-md:14px; --r-sm:10px;
+  --hair:color-mix(in srgb,var(--fg) 7%,transparent);
+  --hair-strong:color-mix(in srgb,var(--fg) 12%,transparent);
+  --shadow:0 1px 2px rgba(0,0,0,.28),0 12px 28px -16px rgba(0,0,0,.65);
+  --shadow-pop:0 2px 6px rgba(0,0,0,.3),0 24px 48px -16px rgba(0,0,0,.6);
+  --tint:color-mix(in srgb,var(--fg) 5%,var(--surface));
+  --ease-out:cubic-bezier(.23,1,.32,1);
+  --ease-move:cubic-bezier(.645,.045,.355,1);
+  --t-press:120ms; --t-ui:200ms;
+}
+body[data-pal="hell"]{
+  --hair:rgba(15,42,51,.07); --hair-strong:rgba(15,42,51,.13);
+  --shadow:0 1px 2px rgba(15,42,51,.06),0 10px 24px -14px rgba(15,42,51,.18);
+  --shadow-pop:0 2px 6px rgba(15,42,51,.08),0 20px 40px -14px rgba(15,42,51,.22);
+  --tint:#f1f6f7;
+}
+body.night{ --hair:var(--line); --hair-strong:var(--line2); --shadow:none; --shadow-pop:0 0 0 1px var(--line2); --tint:var(--inset) }
+html{-webkit-tap-highlight-color:transparent}
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+h1,h2,h3,.top h1{text-wrap:balance}
+.small,.foot,.choice span span{text-wrap:pretty}
+
+/* Beschriftungen: leise, normale Schreibweise statt gesperrter Großbuchstaben */
+.lbl{font-size:14px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
+.navres .rh{letter-spacing:.01em;text-transform:none;font-size:13px}
+
+/* Flächen */
+.card{border:1px solid transparent;border-radius:var(--r-card);box-shadow:inset 0 0 0 1px var(--hair),var(--shadow)}
+.inset{border-color:transparent;border-radius:var(--r-md);box-shadow:inset 0 0 0 1px var(--hair)}
+.banner{border-color:transparent;box-shadow:inset 0 0 0 1px var(--hair-strong);border-radius:var(--r-md)}
+.banner.alert,.sosbar{box-shadow:none}
+.listrow{border-top-color:var(--hair)}
+.toggle{border-bottom-color:var(--hair)}
+.hr,.eq .sum,.dscourse{border-color:var(--hair)}
+
+/* Statusleiste: eine ruhige Zeile ohne Kästen, nichts wird abgeschnitten */
+.srcbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px;border:0;border-radius:0;background:transparent;overflow:visible;padding:0 2px;min-height:22px}
+.srcbar .sc{padding:0;border:0;gap:7px;min-width:0}
+.srcbar b{font-size:14px;font-weight:600;color:var(--fg2)}
+.srcbar span{font-size:13px;overflow:visible;text-overflow:clip}
+.sd{width:8px;height:8px}
+.sd.warn{width:8px;height:8px}
+
+/* Bedienelemente: Füllung und Innenkante statt Rahmen, spürbares Drücken */
+.btn,.pbtn,.chip,.iconbtn,.xbtn,.ibtn,.tarrow,.stepper button,.checkbtn,.choice,.mhbtn,.trip,.palitem,.navres .rp,.warnbar button{
+  transition:transform var(--t-press) var(--ease-out),background-color 150ms ease,box-shadow 150ms ease,color 150ms ease}
+.btn,.pbtn,.chip,.iconbtn,.xbtn,.ibtn,.stepper button,.checkbtn,.choice,.mhbtn{border-color:transparent;box-shadow:inset 0 0 0 1px var(--hair-strong)}
+.btn{border-radius:var(--r-card);background:var(--surface);box-shadow:inset 0 0 0 1px var(--hair),var(--shadow);font-weight:600}
+.btn.ghost{background:transparent;box-shadow:inset 0 0 0 1px var(--hair-strong);font-weight:500}
+.btn.outline{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.btn.primary{box-shadow:var(--shadow)}
+.btn.sos{box-shadow:0 1px 2px rgba(0,0,0,.3),0 10px 24px -10px color-mix(in srgb,var(--sos) 70%,transparent)}
+body.night .btn.sos{box-shadow:none}
+.chip{background:var(--tint)}
+.chip.warn1{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 60%,transparent)}
+.chip.warn2{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 70%,transparent)}
+.pbtn{background:var(--tint)}
+.pbtn.sel{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.iconbtn,.xbtn{background:var(--tint);border-radius:50%}
+.xbtn.sosx{border-radius:var(--r-md)}
+.ibtn{background:var(--tint)}
+.ibtn.on{box-shadow:inset 0 0 0 1.5px var(--warn)}
+.stepper button{background:var(--tint);border-radius:50%}
+.checkbtn{background:var(--tint)}
+.checkbtn .box{border-radius:7px;transition:background-color 150ms ease,border-color 150ms ease}
+.checkbtn.done{box-shadow:none}
+.choice{box-shadow:inset 0 0 0 1px var(--hair),var(--shadow)}
+.choice.main{box-shadow:inset 0 0 0 2px var(--sos)}
+body.night .choice.main{box-shadow:inset 0 0 0 2px var(--sos-border)}
+.mhbtn{background:var(--tint);border-radius:var(--r-md)}
+.mhbtn b{font-size:18px}
+.trip.sel{box-shadow:inset 0 0 0 1.5px var(--accent);border-color:transparent}
+.palitem.sel{box-shadow:inset 0 0 0 1.5px var(--accent);border-color:transparent}
+.badge.acc,.badge.ok,.badge.warn{border-width:1.5px}
+/* Pfeil in den Kacheln: ohne Kasten, die ganze Kachel ist die Tippfläche */
+.tarrow{border:0;background:transparent;color:var(--muted)}
+.tarrow svg{width:20px;height:20px}
+/* Drücken: kleine Elemente 0,97, große Flächen kaum spürbar */
+.btn:active,.pbtn:active,.chip:active,.iconbtn:active,.xbtn:active,.ibtn:active,.tarrow:active,.stepper button:active,.mhbtn:active,.palitem:active,.warnbar button:active{transform:scale(.97)}
+.checkbtn:active,.choice:active,.trip:active,.navres .rp:active{transform:scale(.985)}
+.tilelink,.minitile{transition:transform var(--t-press) var(--ease-out),background-color 150ms ease}
+.tilelink:active,.minitile:active{transform:scale(.99)}
+@media (hover:hover) and (pointer:fine){
+  .btn:hover,.pbtn:hover,.chip:hover,.iconbtn:hover,.xbtn:hover,.ibtn:hover,.stepper button:hover,.checkbtn:hover,.mhbtn:hover{background-color:color-mix(in srgb,var(--fg) 7%,var(--surface))}
+  .btn.primary:hover{background-color:color-mix(in srgb,var(--accent) 88%,var(--fg))}
+  .btn.sos:hover{background-color:color-mix(in srgb,var(--sos) 90%,#fff)}
+  body.night .btn.sos:hover{background-color:var(--sos)}
+  .tilelink:hover,.minitile:hover{background-color:color-mix(in srgb,var(--fg) 3%,var(--surface))}
+  .tilelink:hover .tarrow,.minitile:hover .tarrow{color:var(--fg)}
+}
+/* Schalter: Knopf gleitet statt zu springen */
+.switch{justify-content:flex-start;transition:background-color var(--t-ui) ease}
+.switch i{transition:transform var(--t-ui) var(--ease-out),background-color var(--t-ui) ease}
+.switch.on{justify-content:flex-start}
+.switch.on i{transform:translateX(18px)}
+/* Eingabefelder: 16 px, damit iOS nicht zoomt */
+.inp{font-size:16px;border-radius:var(--r-sm);transition:box-shadow 150ms ease,border-color 150ms ease}
+.inp:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent)}
+
+/* Verläufe: leise Fläche unter der Linie, Beschriftungen nur, wenn Platz ist */
+.tchart{container-type:size}
+.tchart path.a{fill:url(#gArea);stroke:none}
+.tchart svg{border-bottom-color:var(--hair-strong)}
+.tchart .ty{color:var(--muted);background:transparent;text-shadow:0 0 6px var(--surface),0 0 2px var(--surface)}
+@container (max-height:54px){.tchart .ty{display:none}}
+.taxis{font-size:12px}
+
+/* Kopfzeile */
+.top{min-height:44px}
+.top h1{font-size:22px;font-weight:600;letter-spacing:-.01em}
+.clock{font-size:22px;font-weight:500;letter-spacing:-.01em}
+.palmenu{border:0;border-radius:var(--r-card);box-shadow:inset 0 0 0 1px var(--hair-strong),var(--shadow-pop);transform-origin:top right}
+
+/* Werte */
+.big{font-weight:600;letter-spacing:-.025em}
+.speed .v{letter-spacing:-.045em}
+.stat .v,.dsstats .x,.dsnow .v,.timer,.clock,.big,.speed{font-variant-numeric:tabular-nums}
+
+/* Cockpit: auf dem iPad quer ohne Scrollen, der Notfallknopf ist immer sichtbar */
+@media (min-width:981px) and (min-height:640px){
+  html:has(#v-cockpit:not([hidden])),html:has(#v-cockpit:not([hidden])) body{height:100%;overflow:hidden}
+  .app:has(#v-cockpit:not([hidden])){height:100%;min-height:0;gap:12px}
+  #v-cockpit{flex:1;min-height:0}
+  #v-cockpit .dash{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+  #v-cockpit .lcol{grid-template-rows:repeat(2,minmax(0,1fr));min-height:0}
+  #v-cockpit .tiles{grid-template-rows:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);min-height:0}
+  #v-cockpit .card{min-height:0;overflow:hidden}
+  #v-cockpit .minimap{min-height:0;margin-top:10px}
+  #v-cockpit .actions{flex:none}
+  #v-cockpit .actions .btn{min-height:64px}
+}
+#v-cockpit .card{padding:16px 18px}
+#v-cockpit .tchart{min-height:20px}
+
+/* iPad hochkant und Handy: Kacheln untereinander, die Tastenleiste mit dem Notfallknopf bleibt unten stehen */
+@media (max-width:980px){
+  #v-cockpit .tchart{flex:none;height:88px}
+  #v-cockpit .actions{position:sticky;bottom:0;z-index:15;gap:10px;
+    margin-inline:-16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));
+    background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);
+    box-shadow:0 -1px 0 var(--hair)}
+  #v-cockpit .actions{flex-wrap:nowrap}
+  #v-cockpit .actions .btn{min-height:60px;flex:1 1 0;min-width:0;padding:0 6px;flex-direction:column;gap:4px;font-size:13px}
+  #v-cockpit .actions .btn.sos{flex:1.7 1 0;flex-direction:row;gap:10px;font-size:17px}
+  #v-cockpit svg.minimap{max-height:300px}
+}
+/* Handy: Notfallknopf über die ganze Breite, darunter vier kompakte Tasten */
+@media (max-width:620px){
+  #v-cockpit .tchart{height:72px}
+  #v-cockpit .minimap{min-height:160px}
+  #v-cockpit .actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  #v-cockpit .actions .btn{min-height:56px;flex:none;padding:0 4px;flex-direction:column;gap:4px;font-size:12px;font-weight:600;border-radius:var(--r-md)}
+  #v-cockpit .actions .btn svg{width:20px;height:20px}
+  #v-cockpit .actions .btn.sos{grid-column:1/-1;flex-direction:row;font-size:17px;gap:10px;min-height:54px}
+  #v-cockpit .actions .btn.sos svg{width:22px;height:22px}
+  .srcbar{gap:4px 16px}
+}
+
+/* Bewegung: nur als Antwort auf eine Handlung, nicht beim Laden */
+@keyframes viewIn{from{opacity:0;transform:translateY(6px)}}
+@keyframes popIn{from{opacity:0;transform:scale(.96) translateY(-4px)}}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes sheetIn{from{opacity:0;transform:translateY(12px) scale(.98)}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,8px)}}
+@keyframes barIn{from{opacity:0;transform:translateY(-4px)}}
+html.ready .view:not([hidden]){animation:viewIn 220ms var(--ease-out) both}
+html.ready .palmenu:not([hidden]){animation:popIn 160ms var(--ease-out)}
+html.ready .navres:not([hidden]){animation:popIn 160ms var(--ease-out);transform-origin:top left}
+html.ready .sheet:not([hidden]){animation:fadeIn 200ms var(--ease-out)}
+html.ready .sheet:not([hidden]) .card{animation:sheetIn 240ms var(--ease-out)}
+html.ready .warnbar:not([hidden]),html.ready .banner:not([hidden]){animation:barIn 200ms var(--ease-out)}
+.toast{border:0;border-radius:var(--r-md);box-shadow:inset 0 0 0 1px var(--hair-strong),var(--shadow-pop);font-weight:500}
+html.ready .toast:not(:empty){animation:toastIn 220ms var(--ease-out)}
+.sheet{background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.bar>i,.tbar>i{transition:width 400ms var(--ease-move)}
+@media (prefers-reduced-motion:reduce){
+  html.ready .view:not([hidden]),html.ready .palmenu:not([hidden]),html.ready .navres:not([hidden]),html.ready .sheet:not([hidden]),html.ready .sheet:not([hidden]) .card,
+  html.ready .warnbar:not([hidden]),html.ready .banner:not([hidden]),html.ready .toast:not(:empty){animation:none}
+  .btn,.pbtn,.chip,.iconbtn,.xbtn,.ibtn,.tarrow,.stepper button,.checkbtn,.choice,.mhbtn,.trip,.palitem,.navres .rp,.warnbar button,.tilelink,.minitile,.switch,.switch i,.inp,.checkbtn .box,.bar>i,.tbar>i{transition:none}
+  .btn:active,.pbtn:active,.chip:active,.iconbtn:active,.xbtn:active,.ibtn:active,.tarrow:active,.stepper button:active,.mhbtn:active,.palitem:active,.warnbar button:active,.checkbtn:active,.choice:active,.trip:active,.navres .rp:active,.tilelink:active,.minitile:active{transform:none}
+}
+/* Tank-Kachel im Cockpit: Motorstunden als schlanke Zeile, damit nichts übereinanderläuft */
+#v-cockpit .tankmid{gap:6px;padding:4px 0;justify-content:center;min-height:0}
+#v-cockpit .mhbtn{min-height:44px;margin-top:6px;padding:6px 12px;gap:12px}
+#v-cockpit .mhbtn > span:first-child{min-width:0;display:flex;flex-direction:column}
+#v-cockpit .mhbtn > span:first-child > span:first-child{font-size:13px!important}
+#v-cockpit #mhSub{font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#v-cockpit .mhbtn b{font-size:16px}
+@media (min-width:981px) and (min-height:640px){
+  #v-cockpit .tile .sec-row{flex:none}
+  #v-cockpit #fuelMax{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+/* Navigation: lange Hafennamen passen in die Auswahl */
+.navpills .pbtn{font-family:"Barlow Semi Condensed","Barlow",system-ui,sans-serif;font-size:15px;font-weight:600;padding:0 6px;letter-spacing:0}
+.pills.p4.navpills{grid-template-columns:repeat(4,minmax(max-content,1fr))}
+@media (max-width:620px){.pills.p4.navpills{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.24"></stop><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"></stop></linearGradient></defs></svg>
 <div class="app" id="app">
   <header class="top">
     <div class="row" style="align-items:baseline;gap:14px;flex-wrap:wrap">
@@ -466,7 +673,7 @@ body.night .minimap .leaflet-tile-pane{filter:grayscale(1) brightness(.55) sepia
       <div class="card tilelink" style="display:flex;flex-direction:column" data-act="go" data-v="d-speed">
         <div class="tilehead"><div class="lbl">Geschwindigkeit über Grund</div><button type="button" class="tarrow" data-act="go" data-v="d-speed" aria-label="Details Geschwindigkeit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
         <div class="speed"><div class="v" id="spd">–</div><div class="u">km/h</div><div class="vs" id="kn">–</div><div class="us">kn</div></div>
-        <div class="tchart"><svg id="spdChart" viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Geschwindigkeit der letzten 15 Minuten"><path id="spdPath"></path></svg><span class="ty t" id="spdYh"></span><span class="ty b" id="spdYl"></span><div class="tag" id="spdTag" hidden>kein Signal</div></div>
+        <div class="tchart"><svg id="spdChart" viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Geschwindigkeit der letzten 15 Minuten"><path class="a" id="spdArea"></path><path id="spdPath"></path></svg><span class="ty t" id="spdYh"></span><span class="ty b" id="spdYl"></span><div class="tag" id="spdTag" hidden>kein Signal</div></div>
         <div class="taxis"><span>vor 15 min</span><span>jetzt</span></div>
         <div class="hr"></div>
         <div class="stats3">
@@ -490,7 +697,7 @@ body.night .minimap .leaflet-tile-pane{filter:grayscale(1) brightness(.55) sepia
           <div class="tilehead"><div class="lbl" id="windLbl">Wind und Wetter</div><button type="button" class="tarrow" data-act="go" data-v="d-wind" aria-label="Details Wind und Wetter"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
           <div class="big-row"><svg id="windArrow" width="28" height="28" viewBox="0 0 16 16" aria-hidden="true" style="align-self:center;flex:none"><path d="M8 1.5v12M3.5 9.5L8 14l4.5-4.5" fill="none" stroke="var(--fg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg><div class="big" id="windKmh">–</div><div class="unit" id="windFrom" style="white-space:nowrap">km/h</div><div class="wxnow"><span id="wxIcon"></span><span><span id="wxT">–</span> °C</span></div></div>
           <div class="sec-row"><span class="pill s-mute" id="windState">–</span></div>
-          <div class="tchart"><svg viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Wind und Böen der nächsten 12 Stunden"><path class="g" id="windGustPath"></path><path id="windPath"></path></svg><span class="ty t" id="windYh"></span><span class="ty b" id="windYl"></span></div>
+          <div class="tchart"><svg viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Wind und Böen der nächsten 12 Stunden"><path class="a" id="windArea"></path><path class="g" id="windGustPath"></path><path id="windPath"></path></svg><span class="ty t" id="windYh"></span><span class="ty b" id="windYl"></span></div>
           <div class="taxis"><span>jetzt</span><span>in 12 h, gestrichelt Böen</span></div>
           <div class="foot"><div id="windBft">–</div><div id="wxTxt">–</div></div>
         </div>
@@ -498,7 +705,7 @@ body.night .minimap .leaflet-tile-pane{filter:grayscale(1) brightness(.55) sepia
           <div class="tilehead"><div class="lbl">Wassertemp. · Lindau</div><button type="button" class="tarrow" data-act="go" data-v="d-temp" aria-label="Details Wassertemperatur"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
           <div class="big-row"><div class="big" id="wt">–</div><div class="unit">°C Wasser</div></div>
           <div class="sec-row"><span class="pill s-mute" id="wtState">–</span></div>
-          <div class="tchart"><svg viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Wassertemperatur der letzten 7 Tage"><path id="tempPath"></path></svg><span class="ty t" id="tempYh"></span><span class="ty b" id="tempYl"></span></div>
+          <div class="tchart"><svg viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Wassertemperatur der letzten 7 Tage"><path class="a" id="tempArea"></path><path id="tempPath"></path></svg><span class="ty t" id="tempYh"></span><span class="ty b" id="tempYl"></span></div>
           <div class="taxis"><span>vor 7 Tagen</span><span>heute</span></div>
           <div class="foot"><div id="wtCmp">–</div><div id="wtMean">–</div></div>
         </div>
@@ -506,7 +713,7 @@ body.night .minimap .leaflet-tile-pane{filter:grayscale(1) brightness(.55) sepia
           <div class="tilehead"><div class="lbl">Wasserstand · Konstanz</div><button type="button" class="tarrow" data-act="go" data-v="d-level" aria-label="Details Wasserstand"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
           <div class="big-row"><div class="big" id="lvl">–</div><div class="unit">cm</div><div class="unit-s" id="nhn" style="margin-left:4px"></div></div>
           <div class="sec-row"><span class="pill s-mute" id="lvlState">–</span></div>
-          <div class="tchart"><svg viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Wasserstand der letzten 7 Tage"><path id="lvlPath"></path></svg><span class="ty t" id="lvlYh"></span><span class="ty b" id="lvlYl"></span></div>
+          <div class="tchart"><svg viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Wasserstand der letzten 7 Tage"><path class="a" id="lvlArea"></path><path id="lvlPath"></path></svg><span class="ty t" id="lvlYh"></span><span class="ty b" id="lvlYl"></span></div>
           <div class="taxis"><span>vor 7 Tagen</span><span>heute</span></div>
           <div class="foot"><div>Tiefenkorrektur zur Karte <b id="korr" style="color:var(--fg)">–</b></div><div id="lvlCmp">–</div></div>
         </div>
@@ -1241,7 +1448,10 @@ function wxIcon(c, night){
   return `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">${b}</svg>`;
 }
 function wxFor(area){ const w = st.data.wx; return w ? w[AREA_WX[area] ?? 0] : null; }
-function sunTimes(){ const w = wxFor("Ost"); if(!w || !w.daily) return null; const i = w.daily.time.indexOf(isoDay(new Date())); const k = i < 0 ? 0 : i; return {rise:new Date(w.daily.sunrise[k]).getTime(), set:new Date(w.daily.sunset[k]).getTime()}; }
+function sunTimes(){ const w = wxFor("Ost"); if(!w || !w.daily) return null; const i = w.daily.time.indexOf(isoDay(new Date())); if(i >= 0) return {rise:new Date(w.daily.sunrise[i]).getTime(), set:new Date(w.daily.sunset[i]).getTime()};
+  /* Wetterdaten von einem anderen Tag: Uhrzeiten auf heute übertragen, sonst bliebe die Nachtsicht tagsüber an */
+  const today = t => { const s = new Date(t), d = new Date(); d.setHours(s.getHours(), s.getMinutes(), 0, 0); return d.getTime(); };
+  return {rise:today(w.daily.sunrise[0]), set:today(w.daily.sunset[0])}; }
 const isoDay = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 function warnLevel(area){ const w = st.data.warn; if(!w) return null; const r = w.regions[AREA_KEY[area]]; return r && r.level != null ? r.level : null; }
 const currentArea = () => st.pos ? warnArea(st.pos.lon) : "Ost";
@@ -1587,6 +1797,8 @@ const SPD_WIN = 15*60000;
 let spdHist = [], chartKey = null;
 function spdPush(t, v){ const l = spdHist[spdHist.length-1]; if(l && t - l.t < 10000) return; spdHist.push({t, v}); while(spdHist.length && spdHist[0].t < t - SPD_WIN) spdHist.shift(); }
 const chartD = (vals, lo, hi) => { const ok = vals.filter(v => v != null), a = lo ?? Math.min(...ok), b = hi ?? Math.max(...ok), sp = (b - a) || 1; let d = "", gap = true; vals.forEach((v, i) => { if(v == null){ gap = true; return; } d += `${gap ? "M" : "L"}${(i/Math.max(1, vals.length-1)*300).toFixed(1)} ${(56 - (v - a)/sp*52).toFixed(1)}`; gap = false; }); return d; };
+/* Fläche unter einer Linie: jedes Teilstück bis zur Grundlinie (y = 60) schließen */
+const areaD = d => (d || "").split("M").filter(Boolean).map(seg => { const n = seg.replace(/L/g, " ").trim().split(/\s+/).map(Number); if(n.length < 4) return ""; return `M${seg}L${n[n.length-2]} 60L${n[0]} 60Z`; }).join("");
 /* Skala: runde Werte oben und unten; die Mindest-Spanne verhindert, dass kleine Änderungen dramatisch aussehen */
 const yLabels = (id, lo, hi, unit) => { const t = `${hi} ${unit}`, b = `${lo} ${unit}`; if($(id+"Yh").textContent !== t) $(id+"Yh").textContent = t; if($(id+"Yl").textContent !== b) $(id+"Yl").textContent = b; };
 const yRange = (vals, span, step) => { const ok = vals.filter(v => v != null), mn = Math.min(...ok), mx = Math.max(...ok), c = (mn + mx)/2, half = Math.max(span, mx - mn + step/2)/2; return [Math.floor((c - half)/step)*step, Math.ceil((c + half)/step)*step]; };
@@ -1595,7 +1807,7 @@ function renderSpdChart(){
   yLabels("spd", 0, hi, "km/h");
   let d = "", prev = null;
   for(const p of spdHist){ const x = 300 - (now - p.t)/SPD_WIN*300; if(x < 0) continue; d += `${prev == null || p.t - prev > 90000 ? "M" : "L"}${x.toFixed(1)} ${(56 - p.v/hi*52).toFixed(1)}`; prev = p.t; }
-  $("spdPath").setAttribute("d", d);
+  $("spdPath").setAttribute("d", d); $("spdArea").setAttribute("d", areaD(d));
   $("spdTag").hidden = !lost;
 }
 function renderTileCharts(){
@@ -1606,16 +1818,16 @@ function renderTileCharts(){
     const k = `${isoDay(h)}T${String(h.getHours()).padStart(2,"0")}`, i0 = Math.max(0, H.time.findIndex(t => t.slice(0,13) >= k));
     const wind = H.wind_speed_10m.slice(i0, i0 + 13), gust = (H.wind_gusts_10m || []).slice(i0, i0 + 13), hi = Math.ceil(Math.max(40, ...wind, ...gust)/10)*10;
     yLabels("wind", 0, hi, "km/h");
-    $("windPath").setAttribute("d", chartD(wind, 0, hi)); $("windGustPath").setAttribute("d", chartD(gust, 0, hi));
+    { const wd = chartD(wind, 0, hi); $("windPath").setAttribute("d", wd); $("windArea").setAttribute("d", areaD(wd)); } $("windGustPath").setAttribute("d", chartD(gust, 0, hi));
   }
-  const tm = st.data.temp; if(tm && tm.last7){ const [lo, hi] = yRange(tm.last7, 4, 1); yLabels("temp", lo, hi, "°C"); $("tempPath").setAttribute("d", chartD(tm.last7, lo, hi)); }
+  const tm = st.data.temp; if(tm && tm.last7){ const [lo, hi] = yRange(tm.last7, 4, 1); yLabels("temp", lo, hi, "°C"); const td = chartD(tm.last7, lo, hi); $("tempPath").setAttribute("d", td); $("tempArea").setAttribute("d", areaD(td)); }
   const s = st.data.pegel;
   if(s && s.length){
     const cut = s[s.length-1].t - 7*DAY, pts = []; let lh = -1;
     for(const p of s){ if(p.t < cut) continue; const q = Math.floor(p.t/(3*3600e3)); if(q !== lh){ pts.push(p.v); lh = q; } }
     pts.push(s[s.length-1].v);
     const [lo, hi] = yRange(pts, 20, 5); yLabels("lvl", lo, hi, "cm");
-    $("lvlPath").setAttribute("d", chartD(pts, lo, hi));
+    const ld = chartD(pts, lo, hi); $("lvlPath").setAttribute("d", ld); $("lvlArea").setAttribute("d", areaD(ld));
   }
 }
 /* Detailseite Geschwindigkeit: laufende Fahrt, sonst die letzte abgeschlossene */
@@ -2769,6 +2981,8 @@ go((location.hash || "").slice(1) || (st.sos ? (st.sos.type === "mob" ? "mob" : 
 refreshData();
 startGeo();
 requestWake();
+/* Übergänge erst nach dem ersten Bild, damit beim Öffnen nichts einfliegt */
+setTimeout(() => document.documentElement.classList.add("ready"), 400);
 </script>
 
 
