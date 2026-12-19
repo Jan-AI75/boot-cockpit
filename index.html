@@ -1405,7 +1405,30 @@ async function tryBoth(live, file){ try{ return {j: await getJSON(live), live:tr
 async function loadPegel(){ try{ const {j, live} = await tryBoth(PEGEL_API, "data.json"); const s = j.map(m=>({t:new Date(m.timestamp).getTime(), v:m.value})).filter(p=>isFinite(p.v)).sort((a,b)=>a.t-b.t); if(s.length){ st.data.pegel = s; st.data.src.pegel = live; } }catch(e){} }
 async function loadWx(){ try{ const {j, live} = await tryBoth(WX_API, "weather.json"); if(Array.isArray(j) && j.length === 3){ st.data.wx = j; st.data.src.wx = live; st.data.wxAt = live ? Date.now() : (Date.parse(j[0].current && j[0].current.time) || null); } }catch(e){} }
 async function loadTemp(){ try{ const j = await getFile("temp.json"); if(j && j.daily && j.current){ st.data.temp = tempModel(j); st.data.tempRaw = j; } }catch(e){} }
-async function loadWarn(){ try{ const j = await getFile("warn.json"); if(j && j.regions) st.data.warn = j; }catch(e){} }
+/* Starkwind- und Sturmwarnung: live aus den Binnenseewarnungen des DWD (Sturmwarndienst Bodensee, RWB Stuttgart mit MeteoSchweiz),
+   Warngebiete West 208439000, Mitte 208438000, Ost 208440000; Ereignis 57 = Starkwind (1), 58 = Sturm (2). Sonst warn.json aus „Bodensee aktuell“. */
+const DWD_WARN = "https://maps.dwd.de/geoserver/dwd/ows?service=WFS&version=2.0.0&request=GetFeature&typeName=dwd:Warnungen_Binnenseen&outputFormat=application/json&propertyName=WARNCELLID,EC_II,EVENT,ONSET,EXPIRES";
+const WARN_CELLS = {"208439000":"west", "208438000":"mitte", "208440000":"ost"};
+async function loadDwdWarn(){
+  const j = await getJSON(DWD_WARN);
+  if(!j || !Array.isArray(j.features)) throw new Error("Format");
+  const now = Date.now(), names = ["keine Warnung","Starkwindwarnung","Sturmwarnung"];
+  const lv = {west:0, mitte:0, ost:0};
+  for(const f of j.features){
+    const p = f.properties || {}, k = WARN_CELLS[String(p.WARNCELLID)];
+    if(!k) continue;
+    if(p.ONSET && Date.parse(p.ONSET) > now) continue;
+    if(p.EXPIRES && Date.parse(p.EXPIRES) <= now) continue;
+    const ec = Number(p.EC_II), ev = String(p.EVENT || "").toUpperCase();
+    lv[k] = Math.max(lv[k], ec === 58 || ev.includes("STURM") ? 2 : ec === 57 || ev.includes("STARKWIND") ? 1 : 0);
+  }
+  const regions = {}; for(const k in lv) regions[k] = {level: lv[k], text: names[lv[k]]};
+  return {source:"Deutscher Wetterdienst", checked: new Date(now).toISOString(), regions};
+}
+async function loadWarn(){
+  try{ st.data.warn = await loadDwdWarn(); return; }catch(e){}
+  try{ const j = await getFile("warn.json"); if(j && j.regions) st.data.warn = j; }catch(e){}
+}
 /* Für die Detailansicht Wasserstand: Tageswerte seit 1990 (Lindau, auf Konstanz umgerechnet) und die BAFU-Vorhersage Romanshorn */
 async function loadHist(){ if(st.data.whist) return; try{ const j = await getFile("wl_hist.json"); if(j && j.daily) st.data.whist = j; }catch(e){} }
 async function loadOutlook(){ try{ const j = await getFile("outlook.json"); if(j && j.lake) st.data.outlook = j; }catch(e){} }
@@ -1999,7 +2022,7 @@ function renderDetailWind(){
   $("dwSeg").innerHTML = ["Ost","Mitte","West"].map(a => `<button type="button" class="pbtn${a === area ? " sel" : ""}" data-act="dwArea" data-k="${a}">${a}<br><small class="muted" style="font-weight:500">${WX_TOWN[AREA_WX[a]]}${a === here ? " · hier" : ""}</small></button>`).join("");
   const wr = st.data.warn;
   $("dwWarn").innerHTML = ["Ost","Mitte","West"].map(a => { const lv = warnLevel(a); const [t, c] = lv == null ? ["unbekannt", "s-mute"] : lv === 2 ? ["Sturmwarnung", "s-bad"] : lv === 1 ? ["Starkwindwarnung", "s-warn"] : ["Keine Warnung", "s-ok"]; return `<div class="listrow"><div style="font-weight:600">Seeteil ${a}${a === here ? ' <span class="small">· hier</span>' : ""}</div><span class="pill ${c}">${t}</span></div>`; }).join("");
-  $("dwWarnNote").textContent = wr ? `Stand ${hhmm(wr.checked)} Uhr · Quelle Kantonspolizei Thurgau · Starkwind: Böen etwa 25–33 kn (Bft 6–7), Sturm: ab 34 kn (Bft 8). Verbindlich sind die Warnleuchten am Ufer.` : "Warnstatus nicht verfügbar. Verbindlich sind die Warnleuchten am Ufer.";
+  $("dwWarnNote").textContent = wr ? `Stand ${hhmm(wr.checked)} Uhr · Quelle ${wr.source === "Deutscher Wetterdienst" ? "Deutscher Wetterdienst (live)" : "Deutscher Wetterdienst"} · Starkwind: Böen etwa 25–33 kn (Bft 6–7), Sturm: ab 34 kn (Bft 8). Verbindlich sind die Warnleuchten am Ufer.` : "Warnstatus nicht verfügbar. Verbindlich sind die Warnleuchten am Ufer.";
   if(!w || !w.hourly || !w.hourly.wind_speed_10m){ $("dwHero").innerHTML = `<div class="small">Wetterdaten fehlen noch.</div>`; $("dwChart").innerHTML = ""; $("dwHours").innerHTML = ""; $("dwDays").innerHTML = ""; return; }
   const c = w.current, D = w.daily, H = w.hourly, di = Math.max(0, D.time.indexOf(isoDay(new Date())));
   const rise = new Date(D.sunrise[di]).getTime(), set = new Date(D.sunset[di]).getTime(), now = Date.now();
